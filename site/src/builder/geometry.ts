@@ -1,5 +1,5 @@
 import { Position, type InternalNode } from '@xyflow/react';
-import type { Route } from '../engine';
+import { isMachine, type ComponentKind, type Route } from '../engine';
 
 interface Anchor {
   x: number;
@@ -48,4 +48,20 @@ export function velocityBand(v: number): 'slow' | 'good' | 'fast' | 'too-fast' {
   if (v <= 4) return 'good';
   if (v <= 6) return 'fast';
   return 'too-fast';
+}
+
+/** True when a machine still lacks a pipe on its upstream or downstream side. */
+export function needsPiping(
+  id: string,
+  nodes: { id: string; position: { y: number }; data: { kind: ComponentKind } }[],
+  edges: { source: string; target: string }[],
+) {
+  const m = nodes.find((n) => n.id === id);
+  if (!m || !isMachine(m.data.kind)) return false;
+  const y = m.position.y;
+  const near = edges
+    .filter((e) => e.source === id || e.target === id)
+    .map((e) => nodes.find((n) => n.id === (e.source === id ? e.target : e.source)))
+    .filter((n) => n !== undefined);
+  return !near.some((n) => n.position.y < y) || !near.some((n) => n.position.y > y);
 }

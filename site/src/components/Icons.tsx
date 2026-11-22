@@ -162,3 +162,15 @@ export const Menu = (p: P) => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </Svg>
 );
+export const PipeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 6h7a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4h3" />
+    <path d="M3 3.5v5M21 15.5v5" />
+  </Svg>
+);
+export const Wand = (p: P) => (
+  <Svg {...p}>
+    <path d="m4 20 11-11M14 4v2M18 6l-1.5 1.5M20 10h-2M10 4.5 11 6" />
+    <path d="m13.5 7.5 3 3" />
+  </Svg>
+);

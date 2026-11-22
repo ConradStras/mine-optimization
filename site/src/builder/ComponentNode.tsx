@@ -6,6 +6,7 @@ import { CATALOGUE } from '../model/catalogue';
 import { useAnalysis } from '../state/context';
 import { useStore, type ComponentNode as CNode } from '../state/store';
 import { NodeArt } from './NodeArt';
+import { NodeActions } from './PipeTool';
 
 const SIDES = [
   { id: 't', position: Position.Top },
@@ -69,11 +70,20 @@ function ComponentNodeView({ id, data, selected }: NodeProps<CNode>) {
 
   const lit = highlight ? highlight.nodeIds.includes(id) : false;
   const dim = highlight ? !lit : false;
+  const pipeOn = useStore((s) => s.pipeTool.on);
+  const pipeFrom = useStore((s) => s.pipeTool.from);
+  const piping = pipeOn
+    ? pipeFrom === id
+      ? ' is-pipe-from'
+      : isHydraulic(d.kind)
+        ? ' is-pipe-target'
+        : ' is-pipe-off'
+    : '';
   const hasIssue = analysis.issues.some((i) => i.severity !== 'info' && i.nodeIds.includes(id));
 
   return (
     <div
-      className={`cnode cnode--${d.kind}${selected ? ' is-selected' : ''}${lit ? ' is-lit' : ''}${dim ? ' is-dim' : ''}${spinning ? ' is-running' : ''}`}
+      className={`cnode cnode--${d.kind}${selected ? ' is-selected' : ''}${lit ? ' is-lit' : ''}${dim ? ' is-dim' : ''}${spinning ? ' is-running' : ''}${piping}`}
       style={{ width: item.size.w, height: item.size.h }}
       data-testid={`node-${d.kind}`}
     >
@@ -81,6 +91,7 @@ function ComponentNodeView({ id, data, selected }: NodeProps<CNode>) {
         SIDES.map((s) => (
           <Handle key={s.id} id={s.id} type="source" position={s.position} className="port" />
         ))}
+      <NodeActions id={id} selected={!!selected} />
       <NodeArt data={d} fill={fill} spinning={spinning} reverse={reverse} spinPeriod={0.9} />
       <div className="cnode__label">
         <span className="cnode__name">{item.name}</span>

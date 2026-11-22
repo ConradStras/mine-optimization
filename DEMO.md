@@ -11,7 +11,7 @@ Start the site with `cd site && pnpm dev`, then open the address it prints in a 
 
 1. Click **Start the guided build**. The mine is empty, and the palette shows only reservoirs.
 2. Click **Upper reservoir**, then **Lower reservoir**. The head explainer plays: a dimension line, falling droplets and "1.12 kWh per m³" for this drop. Drag the lower reservoir deeper and the stored energy grows.
-3. **Next step.** Add a **Reversible pump-turbine**, then drag from a dot on the upper reservoir to a dot on the machine, and from the machine to the lower reservoir. The friction explainer lights the pipes and shows the head lost.
+3. **Next step.** Add a **Reversible pump-turbine**. Press **Pipe** (or the P key), then click the upper reservoir, the machine and the lower reservoir in turn: a dashed pipe follows the cursor and each click lays a pipe. Press Esc to finish. The friction explainer lights the pipes and shows the head lost. (Shortcut to mention: select a machine and click **Pipe to reservoirs**.)
 4. **Next step.** Press **Play**. The reservoir drains, the runner spins, a cable lights up, and the turbine equation fills in with real numbers.
 5. **Next step.** Switch to **Pump** and press **Play**. Explain why pumping costs more than generating gives back.
 6. **Next step.** Add a **transformer** and **controls**. The round-trip explainer follows 100 kWh through every loss.
@@ -33,5 +33,5 @@ Start the site with `cd site && pnpm dev`, then open the address it prints in a 
 
 ## 4. Close (30 s)
 
-- Every number comes from one tested engine (49 automated tests), so the canvas, KPIs and explainers always agree.
+- Every number comes from one tested engine (54 automated tests), so the canvas, KPIs and explainers always agree.
 - Next is Phase 2: an editable cost library and the discounted cash flow model, with NPV, IRR, levelised cost of storage and sensitivity, built from the same layout.

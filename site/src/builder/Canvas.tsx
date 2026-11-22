@@ -18,6 +18,7 @@ import { useNudges } from './useNudges';
 import { ComponentNode } from './ComponentNode';
 import { DRAG_MIME } from './Palette';
 import { PipeEdge } from './PipeEdge';
+import { PipeBanner, PipeRubberBand } from './PipeTool';
 import { Underground } from './Underground';
 
 const nodeTypes: NodeTypes = { component: ComponentNode };
@@ -33,6 +34,9 @@ export function Canvas() {
   const addComponent = useStore((s) => s.addComponent);
   const templateId = useStore((s) => s.templateId);
   const guided = useStore((s) => s.guideMode === 'guided');
+  const pipeOn = useStore((s) => s.pipeTool.on);
+  const setPipeTool = useStore((s) => s.setPipeTool);
+  const pipeClick = useStore((s) => s.pipeClick);
   const { screenToFlowPosition, fitView, setViewport } = useReactFlow();
   const wrapper = useRef<HTMLDivElement>(null);
   useNudges();
@@ -63,6 +67,20 @@ export function Canvas() {
     [select],
   );
 
+  // P toggles the pipe tool and Esc leaves it, unless the user is typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName))) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const on = useStore.getState().pipeTool.on;
+      if (e.key === 'Escape' && on) setPipeTool(false);
+      else if (e.key.toLowerCase() === 'p') setPipeTool(!on);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setPipeTool]);
+
   const onDragOver = (e: DragEvent) => {
     if (e.dataTransfer.types.includes(DRAG_MIME)) {
       e.preventDefault();
@@ -79,7 +97,12 @@ export function Canvas() {
   };
 
   return (
-    <div className="canvas" ref={wrapper} onDragOver={onDragOver} onDrop={onDrop}>
+    <div
+      className={`canvas${pipeOn ? ' is-piping' : ''}`}
+      ref={wrapper}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
       <Underground />
       <ReactFlow
         nodes={nodes}
@@ -90,7 +113,10 @@ export function Canvas() {
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onSelectionChange={onSelectionChange}
-        onPaneClick={() => select(null)}
+        onPaneClick={() => (pipeOn ? setPipeTool(true, null) : select(null))}
+        onNodeClick={pipeOn ? (_, n) => pipeClick(n.id) : undefined}
+        nodesDraggable={!pipeOn}
+        elementsSelectable={!pipeOn}
         nodeOrigin={[0.5, 0.5]}
         connectionMode={ConnectionMode.Loose}
         snapToGrid
@@ -106,18 +132,23 @@ export function Canvas() {
       >
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
+      <PipeRubberBand wrapper={wrapper} />
       <ExplainerLayer />
       <div className="canvas__top">
         <CanvasToolbar />
         <PlaybackHud />
       </div>
       <HighlightBanner />
+      <PipeBanner />
       <ExplainerCard />
       <NudgeToast />
       {nodes.length === 0 && (
         <div className="canvas__empty">
           <p className="canvas__empty-title">{guided ? 'Start with two reservoirs' : 'An empty mine'}</p>
-          <p>Drag components from the left onto the cross-section, or click one to add it.</p>
+          <p>
+            Drag components from the left onto the cross-section, or click one to add it. Then press{' '}
+            <b>Pipe</b> and click the parts in order to connect them.
+          </p>
         </div>
       )}
     </div>

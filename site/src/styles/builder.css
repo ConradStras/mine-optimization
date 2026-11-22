@@ -626,8 +626,8 @@
   box-shadow: 0 0 0 3px var(--panel);
 }
 .port {
-  width: 11px !important;
-  height: 11px !important;
+  width: 14px !important;
+  height: 14px !important;
   border: 2px solid var(--water) !important;
   background: var(--panel) !important;
   border-radius: 50% !important;
@@ -1643,4 +1643,280 @@ input[type='range']::-moz-range-thumb {
   .xp-card {
     max-height: 55%;
   }
+}
+
+/* ---------- Pipe tool ---------- */
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.tool-btn:hover {
+  border-color: var(--water);
+  color: var(--water);
+}
+.tool-btn.is-on {
+  background: var(--water);
+  border-color: var(--water);
+  color: #fff;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--water) 25%, transparent);
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in oklab, currentColor 30%, transparent);
+  font: 600 10px/1 var(--mono);
+  opacity: 0.8;
+}
+
+/* Parts while piping: hydraulic parts become targets; the rest step back. */
+.canvas.is-piping .react-flow__pane {
+  cursor: crosshair;
+}
+.canvas.is-piping .react-flow__node {
+  cursor: pointer;
+}
+.cnode.is-pipe-target::after,
+.cnode.is-pipe-from::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 14px;
+  border: 2px dashed color-mix(in oklab, var(--water) 55%, transparent);
+  pointer-events: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.cnode.is-pipe-target:hover::after {
+  border-style: solid;
+  border-color: var(--water);
+  background: color-mix(in oklab, var(--water) 10%, transparent);
+}
+.cnode.is-pipe-from::after {
+  border-style: solid;
+  border-color: var(--water);
+  background: color-mix(in oklab, var(--water) 14%, transparent);
+  animation: pipe-from 1.4s ease-in-out infinite;
+}
+.cnode.is-pipe-off {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.canvas.is-piping .port {
+  opacity: 0;
+}
+@keyframes pipe-from {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in oklab, var(--water) 18%, transparent);
+  }
+}
+
+.pipe-band {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+  overflow: visible;
+}
+.pipe-band__casing {
+  fill: none;
+  stroke: var(--panel);
+  stroke-width: 9;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.pipe-band__bore {
+  fill: none;
+  stroke: var(--water);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-dasharray: 8 7;
+  animation: pipe-band-flow 0.6s linear infinite;
+}
+.pipe-band__start {
+  fill: var(--water);
+  stroke: var(--panel);
+  stroke-width: 3;
+}
+.pipe-band__end {
+  fill: var(--panel);
+  stroke: var(--water);
+  stroke-width: 3;
+}
+@keyframes pipe-band-flow {
+  to {
+    stroke-dashoffset: -15;
+  }
+}
+
+.pipe-banner {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px 8px 8px 10px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid color-mix(in oklab, var(--water) 45%, var(--border));
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  animation: rise 0.25s ease-out;
+}
+.pipe-banner__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--water) 14%, transparent);
+  color: var(--water);
+  flex-shrink: 0;
+}
+.pipe-banner__text {
+  display: grid;
+  gap: 1px;
+  max-width: 46ch;
+}
+.pipe-banner__text span {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.pipe-banner .btn {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* Quick actions above a selected part */
+.node-actions {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.node-actions__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.node-actions__btn:hover {
+  background: var(--panel-2);
+  color: var(--water);
+}
+.node-actions__btn.is-accent {
+  background: var(--water);
+  color: #fff;
+}
+.node-actions__btn.is-accent:hover {
+  background: var(--water-deep);
+  color: #fff;
+}
+
+/* Inspector: pipes on a part */
+.connections__none {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.connections__list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.connections__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.connections__item svg {
+  color: var(--water);
+  flex-shrink: 0;
+}
+.connections__item span:first-of-type {
+  flex: 1;
+}
+.connections__item .mono {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.connections__item:hover {
+  border-color: var(--water);
+}
+.connections__add {
+  display: grid;
+  gap: 8px;
+}
+.select--full select {
+  width: 100%;
+  max-width: none;
+}
+.connections__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.connections__btns .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

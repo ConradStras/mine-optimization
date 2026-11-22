@@ -35,8 +35,8 @@ export const STEPS: GuideStep[] = [
     id: 'route',
     title: 'Pipe it through a turbine',
     instruction:
-      'Add a reversible pump-turbine near the bottom, then draw pipes: drag from a dot on one component to a dot on the next.',
-    hint: 'Route: upper reservoir → (valve, bends) → machine → lower reservoir.',
+      'Add a reversible pump-turbine near the bottom. Then press Pipe (or P) and click the upper reservoir, the machine and the lower reservoir in turn.',
+    hint: 'In a hurry? Select the machine and click “Pipe to reservoirs”. Route: upper reservoir → (valve, bends) → machine → lower reservoir.',
     unlocks: ['reversibleUnit', 'turbine', 'bend', 'valve'],
     terms: ['flowRate', 'velocity', 'headLoss', 'netHead'],
     explainer: 'friction',

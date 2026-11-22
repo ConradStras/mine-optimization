@@ -1,13 +1,20 @@
-import { MATERIALS, type CostLine, type NodeData, type PipeData, type PipeMaterial } from '../engine';
+import {
+  isHydraulic,
+  MATERIALS,
+  type CostLine,
+  type NodeData,
+  type PipeData,
+  type PipeMaterial,
+} from '../engine';
 import { NumberField, SelectField } from '../components/Field';
-import { Trash } from '../components/Icons';
+import { PipeIcon, Trash, Wand } from '../components/Icons';
 import { Term } from '../learn/Term';
 import { money, num } from '../lib/format';
 import { CATALOGUE } from '../model/catalogue';
 import { useAnalysis, useMoney } from '../state/context';
 import { useStore, type ChangeKind } from '../state/store';
 import { METRIC_LABEL } from '../model/metrics';
-import { velocityBand } from './geometry';
+import { needsPiping, velocityBand } from './geometry';
 
 function CostCard({ line }: { line: CostLine | undefined }) {
   const m = useMoney();
@@ -333,6 +340,88 @@ export function SystemSettings() {
   );
 }
 
+/** The pipes on a part, and quick ways to add more. */
+function Connections({ id }: { id: string }) {
+  const nodes = useStore((s) => s.nodes);
+  const edges = useStore((s) => s.edges);
+  const connect = useStore((s) => s.connect);
+  const select = useStore((s) => s.select);
+  const setPipeTool = useStore((s) => s.setPipeTool);
+  const autoPipe = useStore((s) => s.autoPipe);
+  const self = nodes.find((n) => n.id === id);
+  if (!self) return null;
+  const label = (nid: string) => {
+    const n = nodes.find((x) => x.id === nid);
+    if (!n) return '?';
+    return `${CATALOGUE[(n.data as NodeData).kind].name} (${Math.round(-n.position.y)} m)`;
+  };
+  const mine = edges.filter((e) => e.source === id || e.target === id);
+  const linked = new Set(mine.map((e) => (e.source === id ? e.target : e.source)));
+  const dist = (n: (typeof nodes)[number]) =>
+    Math.hypot(n.position.x - self.position.x, n.position.y - self.position.y);
+  const others = nodes
+    .filter((n) => n.id !== id && !linked.has(n.id) && isHydraulic((n.data as NodeData).kind))
+    .sort((a, b) => dist(a) - dist(b));
+  const canAuto =
+    needsPiping(id, nodes, edges) &&
+    nodes.some((n) => n.data.kind === 'upperReservoir') &&
+    nodes.some((n) => n.data.kind === 'lowerReservoir');
+
+  return (
+    <div className="inspector__section connections">
+      <h3>Pipes</h3>
+      {mine.length === 0 ? (
+        <p className="connections__none">Not connected yet. Add a pipe below, or use the Pipe tool.</p>
+      ) : (
+        <ul className="connections__list">
+          {mine.map((e) => {
+            const other = e.source === id ? e.target : e.source;
+            const d = (e.data as PipeData | undefined)?.diameter;
+            return (
+              <li key={e.id}>
+                <button className="connections__item" onClick={() => select(e.id)}>
+                  <PipeIcon size={14} />
+                  <span>{label(other)}</span>
+                  {d !== undefined && <span className="mono">Ø {num(d * 1000)} mm</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="connections__add">
+        {others.length > 0 && (
+          <label className="select select--full">
+            <span className="sr-only">Add a pipe to</span>
+            <select
+              value=""
+              onChange={(e) => e.target.value && connect(id, e.target.value)}
+              data-testid="connect-to"
+            >
+              <option value="">+ Add a pipe to…</option>
+              {others.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {label(n.id)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="connections__btns">
+          <button className="btn btn--ghost btn--sm" onClick={() => setPipeTool(true, id)}>
+            <PipeIcon size={14} /> Draw pipes from here
+          </button>
+          {canAuto && (
+            <button className="btn btn--ghost btn--sm" onClick={() => autoPipe(id)}>
+              <Wand size={14} /> Pipe to reservoirs
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Inspector() {
   const selectedId = useStore((s) => s.selectedId);
   const node = useStore((s) => s.nodes.find((n) => n.id === selectedId));
@@ -387,6 +476,7 @@ export function Inspector() {
         {node && <NodeForm id={node.id} data={node.data as NodeData} />}
         {edge && edge.data && <PipeForm id={edge.id} data={edge.data as PipeData} />}
       </div>
+      {node && isHydraulic((node.data as NodeData).kind) && <Connections id={node.id} />}
       {issues.length > 0 && (
         <ul className="issues issues--compact">
           {issues.map((i) => (

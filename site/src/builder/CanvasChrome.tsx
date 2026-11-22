@@ -1,7 +1,20 @@
 /** Everything that floats over the canvas: playback, toolbar, highlight banner and nudges. */
 import { useReactFlow } from '@xyflow/react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Down, Download, Fit, Layers, Pause, Play, Reset, Trash, Up, Upload, X } from '../components/Icons';
+import {
+  Down,
+  Download,
+  Fit,
+  Layers,
+  Pause,
+  PipeIcon,
+  Play,
+  Reset,
+  Trash,
+  Up,
+  Upload,
+  X,
+} from '../components/Icons';
 import { Term } from '../learn/Term';
 import { energy, hours, power } from '../lib/format';
 import { TEMPLATES } from '../model/templates';
@@ -119,6 +132,8 @@ export function CanvasToolbar() {
   const layers = useStore((s) => s.layers);
   const toggleLayer = useStore((s) => s.toggleLayer);
   const guided = useStore((s) => s.guideMode === 'guided');
+  const pipeOn = useStore((s) => s.pipeTool.on);
+  const setPipeTool = useStore((s) => s.setPipeTool);
   const { fitView } = useReactFlow();
   const [layersOpen, setLayersOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -183,6 +198,16 @@ export function CanvasToolbar() {
           </select>
         </label>
       )}
+      <button
+        className={`tool-btn${pipeOn ? ' is-on' : ''}`}
+        aria-pressed={pipeOn}
+        title="Pipe tool: click parts in order to connect them (P)"
+        onClick={() => setPipeTool(!pipeOn)}
+        data-testid="pipe-tool"
+      >
+        <PipeIcon size={16} /> Pipe <kbd>P</kbd>
+      </button>
+      <span className="toolbar__sep" />
       <button
         className="icon-btn"
         title="Fit to view"

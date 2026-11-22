@@ -1,5 +1,4 @@
 import {
-  addEdge,
   applyEdgeChanges,
   applyNodeChanges,
   type Connection,
@@ -13,6 +12,8 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import {
   DEFAULT_NODE_DATA,
   DEFAULT_PIPE,
+  isHydraulic,
+  isMachine,
   type ComponentKind,
   type Layout,
   type NodeData,
@@ -93,10 +94,19 @@ interface State {
   stash: Snapshot | null;
   /** The layout before the last clear, for undo. */
   undoClear: Snapshot | null;
+  /** Pipe tool: click parts in order to lay pipes between them. `from` is the part the next pipe starts at. */
+  pipeTool: { on: boolean; from: string | null };
 
   onNodesChange: (changes: NodeChange<ComponentNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<PipeEdge>[]) => void;
   onConnect: (c: Connection) => void;
+  /** Lay a pipe between two hydraulic parts. Returns false when it already exists or is not allowed. */
+  connect: (a: string, b: string, opts?: { select?: boolean }) => boolean;
+  /** Pipe each machine to the reservoirs on any side it is not yet connected. Returns pipes added. */
+  autoPipe: (machineId?: string) => number;
+  setPipeTool: (on: boolean, from?: string | null) => void;
+  /** A click on a part while the pipe tool is on. */
+  pipeClick: (id: string) => void;
   addComponent: (kind: ComponentKind, at?: { x: number; y: number }) => string;
   updateNode: (id: string, patch: Partial<NodeData>, change: ChangeKind) => void;
   setElevation: (id: string, elevation: number) => void;
@@ -224,6 +234,7 @@ export const useStore = create<State>()(
       templateId: firstTemplate.id,
       stash: null,
       undoClear: null,
+      pipeTool: { on: false, from: null },
 
       onNodesChange: (changes) => {
         const moved = changes.some((c) => c.type === 'position' && c.dragging === false);
@@ -246,34 +257,84 @@ export const useStore = create<State>()(
         }));
       },
       onConnect: (c) => {
-        if (!c.source || !c.target || c.source === c.target) return;
-        const exists = get().edges.some(
-          (e) =>
-            (e.source === c.source && e.target === c.target) ||
-            (e.source === c.target && e.target === c.source),
+        if (c.source && c.target) get().connect(c.source, c.target, { select: true });
+      },
+      connect: (a, b, opts) => {
+        const { nodes, edges } = get();
+        if (a === b) return false;
+        const kinds = [a, b].map((id) => nodes.find((n) => n.id === id)?.data.kind);
+        if (kinds.some((k) => !k || !isHydraulic(k))) return false;
+        const exists = edges.some(
+          (e) => (e.source === a && e.target === b) || (e.source === b && e.target === a),
         );
-        if (exists) return;
+        if (exists) return false;
         const id = newId('pipe');
         set((s) => ({
-          edges: addEdge({ ...c, id, type: 'pipe', data: { ...DEFAULT_PIPE } }, s.edges) as PipeEdge[],
-          selectedId: id,
-          panelTab: 'inspect',
+          edges: [...s.edges, { id, type: 'pipe', source: a, target: b, data: { ...DEFAULT_PIPE } }],
+          ...(opts?.select ? { selectedId: id, panelTab: 'inspect' as const } : {}),
           lastChange: { kind: 'structure', at: Date.now() },
+          templateId: null,
         }));
+        return true;
+      },
+      autoPipe: (machineId) => {
+        const { nodes, edges, connect } = get();
+        const elev = (n: ComponentNode) => -n.position.y;
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        const upper = nodes
+          .filter((n) => n.data.kind === 'upperReservoir')
+          .sort((x, y) => elev(y) - elev(x))[0];
+        const lower = nodes
+          .filter((n) => n.data.kind === 'lowerReservoir')
+          .sort((x, y) => elev(x) - elev(y))[0];
+        if (!upper || !lower) return 0;
+        let added = 0;
+        for (const m of nodes) {
+          if (!isMachine(m.data.kind) || (machineId && m.id !== machineId)) continue;
+          const near = edges
+            .filter((e) => e.source === m.id || e.target === m.id)
+            .map((e) => byId.get(e.source === m.id ? e.target : e.source))
+            .filter((n): n is ComponentNode => !!n);
+          if (!near.some((n) => elev(n) > elev(m)) && connect(upper.id, m.id)) added++;
+          if (!near.some((n) => elev(n) < elev(m)) && connect(m.id, lower.id)) added++;
+        }
+        if (added > 0)
+          get().setNudge({
+            kicker: added === 1 ? 'Pipe added' : `${added} pipes added`,
+            text: 'Each machine now runs from the upper reservoir to the lower one. Click a pipe to set its size.',
+            termId: 'penstock',
+          });
+        return added;
+      },
+      setPipeTool: (on, from = null) =>
+        set((s) => ({
+          pipeTool: { on, from: on ? from : null },
+          playing: on ? false : s.playing,
+          highlight: on ? null : s.highlight,
+        })),
+      pipeClick: (id) => {
+        const { pipeTool, nodes, connect } = get();
+        const node = nodes.find((n) => n.id === id);
+        if (!pipeTool.on || !node || !isHydraulic(node.data.kind)) return;
+        if (pipeTool.from && pipeTool.from !== id) connect(pipeTool.from, id);
+        // Clicking the current start again lets go of it; any other click carries the chain on.
+        set({ pipeTool: { on: true, from: pipeTool.from === id ? null : id } });
       },
       addComponent: (kind, at) => {
         const item = CATALOGUE[kind];
         const id = newId(kind);
         const taken = get().nodes;
         let position = at ?? { x: item.defaultX, y: -item.defaultElevation };
-        // Nudge click-added components so they do not land exactly on top of one another.
-        while (
-          !at &&
-          taken.some(
-            (n) => Math.abs(n.position.x - position.x) < 20 && Math.abs(n.position.y - position.y) < 20,
-          )
-        ) {
-          position = { x: position.x + 40, y: position.y + 30 };
+        // Step click-added components sideways until they clear everything already placed.
+        const overlaps = (n: ComponentNode) => {
+          const o = CATALOGUE[(n.data as NodeData).kind].size;
+          return (
+            Math.abs(n.position.x - position.x) < (o.w + item.size.w) / 2 + 16 &&
+            Math.abs(n.position.y - position.y) < (o.h + item.size.h) / 2 + 8
+          );
+        };
+        for (let i = 0; !at && i < 40 && taken.some(overlaps); i++) {
+          position = { x: position.x + item.size.w / 2 + 20, y: position.y };
         }
         const node: ComponentNode = {
           id,
