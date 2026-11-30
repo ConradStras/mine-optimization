@@ -1,8 +1,8 @@
 # Pump Storage Simulator — requirements and phased build plan
 
-## Status (11 November 2026)
+## Status (22 November 2026)
 
-**Phase 1 is built** in [site/](../../site/), as planned below, plus a baseline comparison (pin a design, then see each KPI's change). Every component carries an indicative cost card. The editable cost library and the cash flow model are Phase 2.
+**Phases 1 and 2 are built** in [site/](../../site/). Phase 2 adds the editable cost library (South Africa and international presets, per-project overrides), hourly dispatch against a time-of-use tariff and the mine's load, the DCF (NPV, IRR, payback, LCOS), the WACC × spread table and a tornado, CSV export, and a **dashboard** view that shows the whole business case and every editable assumption without the canvas. Still open from Phase 2: XLSX export (CSV only for now) and checking the DCF against the note's own spreadsheet, which is not in the folder; the engine is checked against hand calculations instead.
 
 ## Context
 

@@ -5,6 +5,7 @@ export interface StepContext {
   analysis: Analysis;
   kinds: Set<ComponentKind>;
   played: { generate: boolean; pump: boolean };
+  seenDashboard: boolean;
 }
 
 export interface GuideStep {
@@ -73,6 +74,17 @@ export const STEPS: GuideStep[] = [
     terms: ['transformer', 'roundTripEfficiency', 'capex', 'costPerKW'],
     explainer: 'roundTrip',
     done: ({ kinds }) => kinds.has('transformer') && kinds.has('controls'),
+  },
+  {
+    id: 'money',
+    title: 'Does it pay?',
+    instruction:
+      'Open the Dashboard (top bar). A short guide walks you through whether your plant pays, how it earns from cheap and dear electricity, and what would change the answer.',
+    hint: 'Pump when power is cheap, generate when it is dear. Is the price gap enough to cover the losses and the build cost?',
+    unlocks: [],
+    terms: ['arbitrage', 'npv', 'irr', 'lcos'],
+    explainer: 'money',
+    done: ({ seenDashboard, analysis }) => seenDashboard && analysis.economics !== undefined,
   },
 ];
 

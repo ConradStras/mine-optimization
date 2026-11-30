@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useAnalysis } from '../state/context';
+import { useAnalysis, useMoney } from '../state/context';
 import { useStore } from '../state/store';
 import { Eye, Play } from '../components/Icons';
 import { TERM_BY_ID, type Term as TermT } from './terms';
@@ -9,8 +9,13 @@ export function TermCard({ term, onAction }: { term: TermT; onAction?: () => voi
   const { analysis } = useAnalysis();
   const showExplainer = useStore((s) => s.showExplainer);
   const setHighlight = useStore((s) => s.setHighlight);
-  const live = term.live?.(analysis);
-  const onTool = typeof window !== 'undefined' && window.location.hash.startsWith('#/pump-storage');
+  const m = useMoney();
+  const live = term.live?.(analysis, m);
+  // Canvas actions only make sense on the builder itself, not on the dashboard.
+  const onTool =
+    typeof window !== 'undefined' &&
+    window.location.hash.startsWith('#/pump-storage') &&
+    !window.location.hash.startsWith('#/pump-storage/dashboard');
   return (
     <div className="term-card">
       <div className="term-card__head">

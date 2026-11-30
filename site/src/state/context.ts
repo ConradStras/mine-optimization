@@ -1,10 +1,12 @@
 import { createContext, useContext, useMemo } from 'react';
-import type { Analysis, CurvePoint } from '../engine';
+import type { Analysis, CostLibrary, CurvePoint, EconomicInputs } from '../engine';
 import { useStore } from './store';
 
 export interface AnalysisValue {
   analysis: Analysis;
   sweeps: { flow: CurvePoint[]; diameter: CurvePoint[] } | null;
+  costLibrary: CostLibrary;
+  economics: EconomicInputs;
 }
 
 export const AnalysisContext = createContext<AnalysisValue | null>(null);

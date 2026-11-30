@@ -5,8 +5,8 @@
 import { useViewport } from '@xyflow/react';
 import { useEffect, type ReactNode } from 'react';
 import { G, RHO_WATER } from '../engine';
-import { energy, hours, metres, num, pct, power } from '../lib/format';
-import { useAnalysis } from '../state/context';
+import { energy, hours, metres, money, num, pct, power } from '../lib/format';
+import { useAnalysis, useMoney } from '../state/context';
 import { useStore } from '../state/store';
 import { X } from '../components/Icons';
 import { Term } from './Term';
@@ -107,6 +107,7 @@ export function ExplainerCard() {
   const setHighlight = useStore((s) => s.setHighlight);
   const setPanelTab = useStore((s) => s.setPanelTab);
   const { analysis } = useAnalysis();
+  const m = useMoney();
   const c = analysis.cycle;
 
   // Light up the parts of the system the explainer talks about.
@@ -121,7 +122,9 @@ export function ExplainerCard() {
             ? analysis.dependsOn.power
             : explainer === 'pump'
               ? analysis.dependsOn.pumpPower
-              : analysis.dependsOn.roundTripEfficiency;
+              : explainer === 'money'
+                ? analysis.dependsOn.capex
+                : analysis.dependsOn.roundTripEfficiency;
     if (dep.nodeIds.length + dep.edgeIds.length > 0) setHighlight({ label: TITLES[explainer], ...dep });
     return () => setHighlight(null);
     // Re-run only when the explainer changes, not on every drag.
@@ -243,6 +246,37 @@ export function ExplainerCard() {
           <p>The round trip needs both a generating and a pumping route.</p>
         );
       break;
+    case 'money': {
+      const e = analysis.economics;
+      body = e ? (
+        <>
+          <p>
+            Your plant costs <strong>{money(e.dcf.initialCapex, m)}</strong> to build. Each year it buys
+            off-peak power to pump and sells (or saves) peak power: a <Term id="arbitrage">margin</Term> of{' '}
+            <strong>{money(e.dispatch.margin, m)}</strong>, less {money(analysis.costs.totalOmPerYear, m)} of
+            O&amp;M.
+          </p>
+          <CashSpark rows={e.dcf.rows.map((r) => r.cumulative)} payback={e.dcf.payback} />
+          <p>
+            {e.dcf.payback !== undefined ? (
+              <>
+                The running total turns positive after <strong>{num(e.dcf.payback, 1)} years</strong>.{' '}
+              </>
+            ) : (
+              <>The running total never turns positive. </>
+            )}
+            Discounted at the cost of capital, the <Term id="npv">NPV</Term> is{' '}
+            <strong>{money(e.dcf.npv, m)}</strong>.
+          </p>
+          <a className="btn btn--primary btn--sm" href="#/pump-storage/dashboard">
+            Open the dashboard
+          </a>
+        </>
+      ) : (
+        <p>Build a plant that can generate to see its cash flow.</p>
+      );
+      break;
+    }
   }
 
   return (
@@ -256,5 +290,28 @@ export function ExplainerCard() {
       </header>
       <div className="xp-card__body">{body}</div>
     </aside>
+  );
+}
+
+/** Running cash total, drawn from the build year to the end of life. */
+function CashSpark({ rows, payback }: { rows: number[]; payback?: number }) {
+  const W = 260;
+  const H = 70;
+  const lo = Math.min(0, ...rows);
+  const hi = Math.max(0, ...rows);
+  const sx = (t: number) => 4 + (t / Math.max(rows.length - 1, 1)) * (W - 8);
+  const sy = (v: number) => 6 + ((hi - v) / (hi - lo || 1)) * (H - 12);
+  const d = rows.map((v, t) => `${t ? 'L' : 'M'}${sx(t).toFixed(1)} ${sy(v).toFixed(1)}`).join(' ');
+  return (
+    <svg
+      className="xp-spark"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Running total of cash over the plant's life"
+    >
+      <line x1={0} x2={W} y1={sy(0)} y2={sy(0)} className="chart__zero" />
+      <path d={d} className="xp-spark__line" pathLength={1} />
+      {payback !== undefined && <circle cx={sx(payback)} cy={sy(0)} r={4.5} className="xp-spark__dot" />}
+    </svg>
   );
 }

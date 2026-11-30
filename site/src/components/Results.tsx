@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { CATEGORY_TERMS, type CostCategory, type CurvePoint, type MetricKey } from '../engine';
+import { CATEGORY_LABELS, type CostCategory, type CurvePoint, type MetricKey } from '../engine';
 import { Term } from '../learn/Term';
 import { energy, hours, metres, money, num, pct, power } from '../lib/format';
 import { useAnalysis, useMoney } from '../state/context';
 import { useStore } from '../state/store';
+import { baselineOf } from '../model/headline';
 import { Alert, Info, Stop } from './Icons';
 
 /* ---------- KPI tiles ---------- */
 
-interface Tile {
+export interface Tile {
   metric?: MetricKey;
   termId: string;
   label: string;
@@ -22,7 +23,7 @@ interface Tile {
   fmtDelta?: (d: number) => string;
 }
 
-function Delta({ t }: { t: Tile }) {
+export function Delta({ t }: { t: Pick<Tile, 'label' | 'raw' | 'better' | 'fmtDelta'> }) {
   const baseline = useStore((s) => s.baseline);
   const before = baseline?.[t.label];
   if (before === undefined || t.raw === undefined || !t.fmtDelta) return null;
@@ -167,8 +168,7 @@ export function Kpis() {
       fmtDelta: (d) => money(d, m, 0),
     },
   ];
-  const pin = () =>
-    setBaseline(Object.fromEntries(tiles.filter((t) => t.raw !== undefined).map((t) => [t.label, t.raw!])));
+  const pin = () => setBaseline(baselineOf(analysis));
   return (
     <div className="kpi-block">
       <div className="kpi-block__bar">
@@ -534,7 +534,7 @@ export function CapexBar() {
               key={c}
               className={`capex__seg s${i + 1}`}
               style={{ flexGrow: v }}
-              title={`${CATEGORY_TERMS[c].label}: ${money(v, m)}`}
+              title={`${CATEGORY_LABELS[c]}: ${money(v, m)}`}
             />
           );
         })}
@@ -546,7 +546,7 @@ export function CapexBar() {
             return (
               <li key={c}>
                 <i className={`swatch s${i + 1}`} />
-                <span>{CATEGORY_TERMS[c].label}</span>
+                <span>{CATEGORY_LABELS[c]}</span>
                 <span className="mono">{money(v, m)}</span>
                 <span className="mono capex__pct">{pct(v / total, 0)}</span>
               </li>
@@ -624,5 +624,53 @@ export function Section({
       </header>
       {children}
     </section>
+  );
+}
+
+/* ---------- Business case summary (full detail on the dashboard) ---------- */
+
+export function BusinessCase() {
+  const { analysis } = useAnalysis();
+  const m = useMoney();
+  const wacc = useStore((s) => s.finance.wacc);
+  const e = analysis.economics;
+  if (!e)
+    return (
+      <p className="chart-empty">Connect a turbine between the reservoirs to see whether the plant pays.</p>
+    );
+  const good = e.dcf.npv >= 0;
+  return (
+    <div className="bizcase">
+      <div className="kpis">
+        <div className={`kpi ${good ? 'kpi--good' : 'kpi--bad'}`}>
+          <div className="kpi__label">
+            <Term id="npv">NPV</Term>
+          </div>
+          <div className="kpi__value">
+            <span className="mono">{money(e.dcf.npv, m)}</span>
+          </div>
+          <div className="kpi__sub">at {pct(wacc)} WACC</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi__label">
+            <Term id="irr">IRR</Term>
+          </div>
+          <div className="kpi__value">
+            <span className="mono">{e.dcf.irr !== undefined ? num(e.dcf.irr * 100, 1) : '—'}</span>
+            {e.dcf.irr !== undefined && <span className="kpi__unit">%</span>}
+          </div>
+          <div className="kpi__sub">
+            payback {e.dcf.payback !== undefined ? `${num(e.dcf.payback, 1)} yr` : 'never'}
+          </div>
+        </div>
+      </div>
+      <a
+        className="btn btn--primary btn--sm bizcase__open"
+        href="#/pump-storage/dashboard"
+        data-testid="open-dashboard"
+      >
+        Open the dashboard: cash flow, tariff, sensitivity
+      </a>
+    </div>
   );
 }

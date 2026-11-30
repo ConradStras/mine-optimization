@@ -174,3 +174,17 @@ export const Wand = (p: P) => (
     <path d="m13.5 7.5 3 3" />
   </Svg>
 );
+
+export const Gauge = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 17a8 8 0 1 1 16 0" />
+    <path d="m12 17 4-6" />
+    <circle cx="12" cy="17" r="1.2" />
+  </Svg>
+);
+export const Undo = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+  </Svg>
+);

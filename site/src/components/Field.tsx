@@ -40,7 +40,7 @@ export function NumberField({
 
   const commit = (raw: string) => {
     const v = Number(raw.replace(/\s/g, ''));
-    if (Number.isFinite(v) && v > 0) onChange(v / scale);
+    if (Number.isFinite(v) && (v > 0 || (min <= 0 && v >= 0))) onChange(v / scale);
     else setText(formatInput(shown, digits));
   };
 

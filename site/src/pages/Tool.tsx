@@ -5,6 +5,7 @@ import { Inspector } from '../builder/Inspector';
 import { Palette } from '../builder/Palette';
 import {
   BillOfQuantities,
+  BusinessCase,
   CapexBar,
   Issues,
   Kpis,
@@ -36,7 +37,12 @@ function Assumptions() {
           </li>
           <li>Pipe length = vertical drop between its ends + the horizontal run you set.</li>
           <li>Seepage and evaporation are a share of the stored volume per cycle.</li>
-          <li>Costs are indicative placeholders for comparison; Phase 2 brings the cost library and DCF.</li>
+          <li>
+            Costs are indicative placeholders for comparison; edit them in the dashboard’s cost library.
+          </li>
+          <li>
+            Dispatch: pump off-peak, generate in peak, on six representative days; cash flow in nominal terms.
+          </li>
           <li>Water hammer (Phase 4) and heavy fluids (Phase 5) are not yet modelled.</li>
         </ul>
       )}
@@ -74,6 +80,9 @@ function RightPanel() {
         {tab === 'results' && (
           <>
             <Kpis />
+            <Section title="Does it pay?" aside={<Term id="npv">NPV</Term>}>
+              <BusinessCase />
+            </Section>
             <Section title="Checks">
               <Issues />
             </Section>
@@ -101,6 +110,9 @@ function RightPanel() {
             <Section title="Bill of quantities">
               <BillOfQuantities />
             </Section>
+            <a className="btn btn--ghost btn--sm" href="#/pump-storage/dashboard#costs">
+              Edit rates in the cost library
+            </a>
           </>
         )}
       </div>

@@ -12,6 +12,7 @@ export function GuidePanel() {
   const played = useStore((s) => s.played);
   const nodes = useStore((s) => s.nodes);
   const showExplainer = useStore((s) => s.showExplainer);
+  const seenDashboard = useStore((s) => s.seenDashboard);
   const setGuideMode = useStore((s) => s.setGuideMode);
   const { analysis } = useAnalysis();
 
@@ -19,9 +20,10 @@ export function GuidePanel() {
     () => ({
       analysis,
       played,
+      seenDashboard,
       kinds: new Set(nodes.map((n) => (n.data as NodeData).kind as ComponentKind)),
     }),
-    [analysis, played, nodes],
+    [analysis, played, nodes, seenDashboard],
   );
   const current = STEPS[step];
   const done = current ? current.done(ctx) : true;
@@ -58,8 +60,8 @@ export function GuidePanel() {
         <div className="guide__step">
           <h3>You built a pumped storage plant</h3>
           <p>
-            You have met head, friction, power, pumping and round-trip efficiency on your own design. Expert
-            mode opens every component and the reference templates.
+            You have met head, friction, power, pumping, round-trip efficiency and the business case on your
+            own design. Expert mode opens every component and the reference templates.
           </p>
           <div className="guide__actions">
             <button className="btn btn--primary btn--sm" onClick={() => setGuideMode('expert')}>
