@@ -10,14 +10,28 @@ import {
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import {
+  DEFAULT_FINANCE,
   DEFAULT_NODE_DATA,
+  DEFAULT_OPERATION,
   DEFAULT_PIPE,
+  TARIFF_PRESETS,
   isHydraulic,
   isMachine,
+  type Band,
+  type CategoryTerms,
   type ComponentKind,
+  type CostCategory,
+  type CostPresetId,
+  type DayType,
+  type FinanceInputs,
   type Layout,
   type NodeData,
+  type OperationInputs,
   type PipeData,
+  type RateKey,
+  type Season,
+  type Tariff,
+  type TariffPresetId,
 } from '../engine';
 import type { Currency } from '../lib/format';
 import type { ExplainerId } from '../learn/terms';
@@ -97,6 +111,22 @@ interface State {
   /** Pipe tool: click parts in order to lay pipes between them. `from` is the part the next pipe starts at. */
   pipeTool: { on: boolean; from: string | null };
 
+  /* Economics (Phase 2): the cost library, tariff, operation and finance inputs for this project. */
+  costPreset: CostPresetId;
+  /** Project overrides of library rates [USD per unit]. */
+  rateOverrides: Partial<Record<RateKey, number>>;
+  termOverrides: Partial<Record<CostCategory, Partial<CategoryTerms>>>;
+  /** The preset the tariff started from; null once its prices or hours are edited. */
+  tariffPreset: TariffPresetId | null;
+  tariff: Tariff;
+  operation: OperationInputs;
+  finance: FinanceInputs;
+  seenDashboard: boolean;
+  /** Step of the dashboard guide on screen, or null when it is closed. */
+  tourStep: number | null;
+  /** The dashboard guide was finished or dismissed, so it no longer opens by itself. */
+  dashTourDone: boolean;
+
   onNodesChange: (changes: NodeChange<ComponentNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<PipeEdge>[]) => void;
   onConnect: (c: Connection) => void;
@@ -133,7 +163,33 @@ interface State {
   setPanelTab: (t: PanelTab) => void;
   toggleLayer: (l: keyof State['layers']) => void;
   setBaseline: (b: Record<string, number> | null) => void;
+  setCostPreset: (p: CostPresetId) => void;
+  /** Override a library rate for this project; null restores the preset's rate. */
+  setRate: (key: RateKey, usd: number | null) => void;
+  setTerms: (c: CostCategory, patch: Partial<CategoryTerms> | null) => void;
+  resetCosts: () => void;
+  setTariffPreset: (p: TariffPresetId) => void;
+  setTariffPrice: (season: Season, band: Band, usdPerMWh: number) => void;
+  setTariffHour: (day: DayType, hour: number, band: Band) => void;
+  setHighSeasonMonths: (m: number) => void;
+  setOperation: (patch: Partial<OperationInputs>) => void;
+  setFinance: (patch: Partial<FinanceInputs>) => void;
+  resetEconomics: (part: 'tariff' | 'operation' | 'finance') => void;
+  markDashboardSeen: () => void;
+  setTourStep: (step: number | null) => void;
+  /** Close the guide and remember not to open it by itself again. */
+  endTour: () => void;
 }
+
+const cloneTariff = (t: Tariff): Tariff => ({
+  prices: { high: { ...t.prices.high }, low: { ...t.prices.low } },
+  schedule: {
+    weekday: [...t.schedule.weekday],
+    saturday: [...t.schedule.saturday],
+    sunday: [...t.schedule.sunday],
+  },
+  highSeasonMonths: t.highSeasonMonths,
+});
 
 let counter = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
@@ -235,6 +291,16 @@ export const useStore = create<State>()(
       stash: null,
       undoClear: null,
       pipeTool: { on: false, from: null },
+      costPreset: 'southAfrica',
+      rateOverrides: {},
+      termOverrides: {},
+      tariffPreset: 'southAfrica',
+      tariff: cloneTariff(TARIFF_PRESETS.southAfrica.tariff),
+      operation: { ...DEFAULT_OPERATION },
+      finance: { ...DEFAULT_FINANCE },
+      seenDashboard: false,
+      tourStep: null,
+      dashTourDone: false,
 
       onNodesChange: (changes) => {
         const moved = changes.some((c) => c.type === 'position' && c.dragging === false);
@@ -498,6 +564,53 @@ export const useStore = create<State>()(
       setPanelTab: (panelTab) => set({ panelTab }),
       toggleLayer: (l) => set((s) => ({ layers: { ...s.layers, [l]: !s.layers[l] } })),
       setBaseline: (baseline) => set({ baseline }),
+      setCostPreset: (costPreset) => set({ costPreset }),
+      setRate: (key, usd) =>
+        set((s) => {
+          const rateOverrides = { ...s.rateOverrides };
+          if (usd === null) delete rateOverrides[key];
+          else rateOverrides[key] = usd;
+          return { rateOverrides };
+        }),
+      setTerms: (c, patch) =>
+        set((s) => {
+          const termOverrides = { ...s.termOverrides };
+          if (patch === null) delete termOverrides[c];
+          else termOverrides[c] = { ...termOverrides[c], ...patch };
+          return { termOverrides };
+        }),
+      resetCosts: () => set({ rateOverrides: {}, termOverrides: {} }),
+      setTariffPreset: (p) => set({ tariffPreset: p, tariff: cloneTariff(TARIFF_PRESETS[p].tariff) }),
+      setTariffPrice: (season, band, usd) =>
+        set((s) => {
+          const tariff = cloneTariff(s.tariff);
+          tariff.prices[season][band] = usd;
+          return { tariff, tariffPreset: null };
+        }),
+      setTariffHour: (day, hour, band) =>
+        set((s) => {
+          const tariff = cloneTariff(s.tariff);
+          tariff.schedule[day][hour] = band;
+          return { tariff, tariffPreset: null };
+        }),
+      setHighSeasonMonths: (m) =>
+        set((s) => ({
+          tariff: { ...cloneTariff(s.tariff), highSeasonMonths: Math.min(12, Math.max(0, Math.round(m))) },
+          tariffPreset: null,
+        })),
+      setOperation: (patch) => set((s) => ({ operation: { ...s.operation, ...patch } })),
+      setFinance: (patch) => set((s) => ({ finance: { ...s.finance, ...patch } })),
+      resetEconomics: (part) =>
+        set(
+          part === 'tariff'
+            ? { tariffPreset: 'southAfrica', tariff: cloneTariff(TARIFF_PRESETS.southAfrica.tariff) }
+            : part === 'operation'
+              ? { operation: { ...DEFAULT_OPERATION } }
+              : { finance: { ...DEFAULT_FINANCE } },
+        ),
+      markDashboardSeen: () => set((s) => (s.seenDashboard ? s : { seenDashboard: true })),
+      setTourStep: (tourStep) => set({ tourStep }),
+      endTour: () => set({ tourStep: null, dashTourDone: true }),
     }),
     {
       name: 'shaftline.pumpStorage.v1',
@@ -525,6 +638,15 @@ export const useStore = create<State>()(
         baseline: s.baseline,
         templateId: s.templateId,
         mode: s.mode,
+        costPreset: s.costPreset,
+        rateOverrides: s.rateOverrides,
+        termOverrides: s.termOverrides,
+        tariffPreset: s.tariffPreset,
+        tariff: s.tariff,
+        operation: s.operation,
+        finance: s.finance,
+        seenDashboard: s.seenDashboard,
+        dashTourDone: s.dashTourDone,
         stash: s.stash
           ? {
               nodes: s.stash.nodes.map(({ id, type, position, data }) => ({ id, type, position, data })),

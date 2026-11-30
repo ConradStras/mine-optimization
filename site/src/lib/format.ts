@@ -60,12 +60,25 @@ const SYMBOL: Record<Currency, string> = { USD: '$', ZAR: 'R' };
 export function money(usd: number | undefined, m: Money, digits?: number): string {
   if (usd === undefined || !Number.isFinite(usd)) return '—';
   const v = m.currency === 'ZAR' ? usd * m.zarPerUsd : usd;
-  const s = SYMBOL[m.currency];
+  // Sign before the symbol: −R12 M, not R-12 M.
   const a = Math.abs(v);
-  if (a >= 1e9) return `${s}${num(v / 1e9, digits ?? 2)} bn`;
-  if (a >= 1e6) return `${s}${num(v / 1e6, digits ?? 1)} M`;
-  if (a >= 1e4) return `${s}${num(v / 1e3, digits ?? 0)} k`;
-  return `${s}${num(v, digits ?? 0)}`;
+  const s = `${v < 0 && a >= 0.5 ? '−' : ''}${SYMBOL[m.currency]}`;
+  if (a >= 1e9) return `${s}${num(a / 1e9, digits ?? 2)} bn`;
+  if (a >= 1e6) return `${s}${num(a / 1e6, digits ?? 1)} M`;
+  if (a >= 1e4) return `${s}${num(a / 1e3, digits ?? 0)} k`;
+  return `${s}${num(a, digits ?? 0)}`;
 }
 
 export const metres = (m: number | undefined, digits = 0): string => `${num(m, digits)} m`;
+
+export const currencySymbol = (c: Currency): string => SYMBOL[c];
+
+/** A USD amount in the display currency (uncompacted). */
+export const toDisplay = (usd: number, m: Money): number => (m.currency === 'ZAR' ? usd * m.zarPerUsd : usd);
+export const fromDisplay = (v: number, m: Money): number => (m.currency === 'ZAR' ? v / m.zarPerUsd : v);
+
+/** An energy price held in USD/MWh, shown per kWh in the display currency. */
+export const perKWh = (usdPerMWh: number, m: Money): number => toDisplay(usdPerMWh, m) / 1000;
+
+export const years = (y: number | undefined): string =>
+  y === undefined || !Number.isFinite(y) ? '—' : `${num(y, y < 10 ? 1 : 0)} yr`;

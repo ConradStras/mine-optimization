@@ -778,7 +778,11 @@ button {
   }
 }
 @media (max-width: 520px) {
-  .app--pump-storage .topbar__nav {
+  .app--pump-storage .topbar__nav,
+  .app--dashboard .topbar__nav {
+    display: none;
+  }
+  .viewswitch__label {
     display: none;
   }
 }

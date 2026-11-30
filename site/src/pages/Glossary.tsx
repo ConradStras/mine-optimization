@@ -19,7 +19,7 @@ export function Glossary() {
     const s = q.trim().toLowerCase();
     return s ? TERMS.filter((t) => `${t.name} ${t.short} ${t.plain}`.toLowerCase().includes(s)) : TERMS;
   }, [q]);
-  const phase1 = TERMS.filter((t) => t.phase === 1);
+  const phase1 = TERMS.filter((t) => t.phase <= 2);
   const seen = phase1.filter((t) => discovered.includes(t.id)).length;
 
   return (
@@ -35,7 +35,7 @@ export function Glossary() {
         </div>
         <div
           className="glossary__progress"
-          aria-label={`${seen} of ${phase1.length} Phase 1 terms discovered`}
+          aria-label={`${seen} of ${phase1.length} terms discovered (Phases 1–2)`}
         >
           <svg viewBox="0 0 36 36" width="64" height="64" aria-hidden="true">
             <circle cx="18" cy="18" r="15.5" className="ring-bg" />

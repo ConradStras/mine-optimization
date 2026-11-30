@@ -17,16 +17,32 @@ import {
   type LayoutNode,
   type NodeData,
 } from './components';
-import { machineRatingKW, nodeCost, pipeCost, pipeLength, summariseCosts, type CostSummary } from './costs';
+import {
+  DEFAULT_COST_LIBRARY,
+  machineRatingKW,
+  nodeCost,
+  pipeCost,
+  pipeLength,
+  summariseCosts,
+  type CostLibrary,
+  type CostSummary,
+} from './costs';
 import { simulateCycle, type CycleResult, type MachineSpec, type SystemSpec } from './cycle';
+import { DEFAULT_ECONOMICS, evaluateEconomics, type EconomicInputs, type Economics } from './economics';
 import type { PipeSegment } from './hydraulics';
 
 export interface AnalysisSettings {
   /** Share of the smaller reservoir that is cycled each time [0–1]. */
   usableFraction: number;
+  costLibrary: CostLibrary;
+  economics: EconomicInputs;
 }
 
-export const DEFAULT_SETTINGS: AnalysisSettings = { usableFraction: 0.9 };
+export const DEFAULT_SETTINGS: AnalysisSettings = {
+  usableFraction: 0.9,
+  costLibrary: DEFAULT_COST_LIBRARY,
+  economics: DEFAULT_ECONOMICS,
+};
 
 export type IssueSeverity = 'error' | 'warning' | 'info';
 
@@ -89,6 +105,8 @@ export interface Analysis {
   /** Capital cost per kW of generating capacity [USD/kW] and per kWh stored [USD/kWh]. */
   capexPerKW?: number;
   capexPerKWh?: number;
+  /** Dispatch over a year and the cash flow model, once the plant can generate. */
+  economics?: Economics;
 }
 
 const MAX_ROUTES = 500;
@@ -196,7 +214,8 @@ const merge = (...deps: Dependency[]): Dependency => ({
   edgeIds: [...new Set(deps.flatMap((d) => d.edgeIds))],
 });
 
-export function analyse(layout: Layout, settings: AnalysisSettings = DEFAULT_SETTINGS): Analysis {
+export function analyse(layout: Layout, overrides: Partial<AnalysisSettings> = {}): Analysis {
+  const settings: AnalysisSettings = { ...DEFAULT_SETTINGS, ...overrides };
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
   const edgesById = new Map(layout.edges.map((e) => [e.id, e]));
   const elevationOf = (id: string) => byId.get(id)?.elevation ?? 0;
@@ -405,7 +424,7 @@ export function analyse(layout: Layout, settings: AnalysisSettings = DEFAULT_SET
 
   // Costs for every placed component and pipe
   const peakPowerKW = layout.nodes.reduce((m, n) => Math.max(m, machineRatingKW(n.data, grossHead)), 0);
-  const ctx = { grossHead, elevationOf, peakPowerKW };
+  const ctx = { grossHead, elevationOf, peakPowerKW, library: settings.costLibrary };
   const costs = summariseCosts([
     ...layout.nodes.map((n) => nodeCost(n, ctx)),
     ...layout.edges.map((e) => pipeCost(e, ctx)),
@@ -446,6 +465,8 @@ export function analyse(layout: Layout, settings: AnalysisSettings = DEFAULT_SET
   };
 
   const genKW = cycle ? cycle.generate.gridPower / 1000 : 0;
+  const economics =
+    cycle && genKW > 0 ? evaluateEconomics(cycle, costs.lines, settings.economics) : undefined;
   return {
     upperId: upper?.id,
     lowerId: lower?.id,
@@ -462,5 +483,6 @@ export function analyse(layout: Layout, settings: AnalysisSettings = DEFAULT_SET
     dependsOn,
     capexPerKW: genKW > 0 ? costs.totalCapex / genKW : undefined,
     capexPerKWh: cycle && cycle.gridEnergyOut > 0 ? costs.totalCapex / cycle.gridEnergyOut : undefined,
+    economics,
   };
 }

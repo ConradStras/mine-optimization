@@ -7,11 +7,13 @@ import { useStore } from './state/store';
 
 // The builder (and React Flow) loads only when it is opened, keeping the landing page light.
 const Tool = lazy(() => import('./pages/Tool').then((m) => ({ default: m.Tool })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 
-export type Route = 'home' | 'pump-storage' | 'glossary';
+export type Route = 'home' | 'pump-storage' | 'dashboard' | 'glossary';
 
 const parse = (hash: string): Route => {
   const h = hash.replace(/^#\/?/, '');
+  if (h.startsWith('pump-storage/dashboard')) return 'dashboard';
   if (h.startsWith('pump-storage')) return 'pump-storage';
   if (h.startsWith('glossary')) return 'glossary';
   return 'home';
@@ -51,6 +53,11 @@ export function App() {
         {route === 'pump-storage' && (
           <Suspense fallback={<div className="loading">Loading the builder…</div>}>
             <Tool />
+          </Suspense>
+        )}
+        {route === 'dashboard' && (
+          <Suspense fallback={<div className="loading">Loading the dashboard…</div>}>
+            <Dashboard />
           </Suspense>
         )}
         {route === 'glossary' && <Glossary />}

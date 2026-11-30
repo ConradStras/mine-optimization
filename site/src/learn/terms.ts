@@ -3,9 +3,9 @@
  * explainer animations and the glossary page all read from this one list.
  */
 import type { Analysis, MetricKey } from '../engine';
-import { energy, hours, metres, num, pct, power } from '../lib/format';
+import { energy, hours, metres, money, num, pct, power, type Money } from '../lib/format';
 
-export type ExplainerId = 'head' | 'friction' | 'turbine' | 'pump' | 'roundTrip';
+export type ExplainerId = 'head' | 'friction' | 'turbine' | 'pump' | 'roundTrip' | 'money';
 
 export interface Symbol {
   sym: string;
@@ -30,7 +30,7 @@ export interface Term {
   /** Headline number this term explains, so it can be highlighted on the canvas. */
   metric?: MetricKey;
   /** What this term is on the user's own system right now. */
-  live?: (a: Analysis) => string | undefined;
+  live?: (a: Analysis, m: Money) => string | undefined;
   related?: string[];
 }
 
@@ -377,7 +377,7 @@ export const TERMS: Term[] = [
     phase: 1,
     short: 'What it costs to build.',
     plain:
-      'The up-front cost of every component: civil works, pipes, machines, electrical and controls. Each component on the canvas carries its own cost card. Phase 1 rates are indicative only; Phase 2 adds an editable cost library.',
+      'The up-front cost of every component: civil works, pipes, machines, electrical and controls. Each component on the canvas carries its own cost card, priced from the cost library you can edit on the dashboard. The rates are indicative placeholders: replace them with quotes.',
     metric: 'capex',
     related: ['omCost', 'costPerKW'],
   },
@@ -405,23 +405,203 @@ export const TERMS: Term[] = [
     phase: 2,
     short: 'Buying power cheap, selling (or avoiding) it when dear.',
     plain:
-      'Pump when electricity is cheap (off-peak or solar surplus), generate when it is expensive (peak). The gap between the two prices is the arbitrage spread, and it must cover the round-trip losses.',
+      'Pump when electricity is cheap (off-peak), generate when it is expensive (peak). The gap between the two prices is the arbitrage spread. It must cover the round-trip losses before it earns anything: at 75% efficiency, every 100 kWh bought returns 75.',
+    analogy: 'Stockpiling ore when the price is low and selling it into a high market.',
+    equation: 'margin = E_out · p_peak − E_in · p_off-peak',
+    live: (a, m) => {
+      const e = a.economics;
+      if (!e || e.dispatch.energyOutMWh <= 0) return undefined;
+      return `You buy at ${money(e.dispatch.avgBuyPrice, m)}/MWh on average and earn ${money(e.dispatch.avgSellPrice, m)}/MWh: ${money(e.dispatch.margin, m)} a year after charging costs.`;
+    },
+    related: ['arbitrageSpread', 'timeOfUse', 'roundTripEfficiency'],
+  },
+  {
+    id: 'arbitrageSpread',
+    name: 'Arbitrage spread',
+    phase: 2,
+    short: 'The gap between the peak and off-peak price.',
+    plain:
+      'The difference between what electricity costs in the peak and what it costs off-peak, averaged over the year. A wider spread means more money from every cycle. It is the single biggest uncertainty in a storage business case, so the sensitivity table tests it.',
+    equation: 'spread = p_peak − p_off-peak',
+    live: (a, m) => (a.economics ? `Your tariff averages ${money(a.economics.spread, m)}/MWh.` : undefined),
+    related: ['arbitrage', 'timeOfUse'],
+  },
+  {
+    id: 'timeOfUse',
+    name: 'Time-of-use tariff',
+    phase: 2,
+    short: 'Electricity priced by the hour: peak, standard and off-peak.',
+    plain:
+      'Large users such as mines pay a different price for each hour band, and more in the high-demand (winter) season. In South Africa the Eskom Megaflex tariff is the usual example. Storage earns by moving energy from cheap bands to dear ones.',
+    analogy: 'Like hoisting rock on the night shift when the winder has spare capacity.',
+    related: ['arbitrage', 'dispatch'],
+  },
+  {
+    id: 'dispatch',
+    name: 'Dispatch',
+    phase: 2,
+    short: 'When the plant pumps, generates or waits, hour by hour.',
+    plain:
+      'The operating plan. Here it follows simple rules on representative days for each season: pump in off-peak hours, generate in peak hours (and optionally in standard hours), never emptier than empty or fuller than full, and only when the price gap beats the losses.',
+    live: (a) =>
+      a.economics
+        ? `Your plant pumps ${num(a.economics.dispatch.hoursCharging)} h and generates ${num(a.economics.dispatch.hoursDischarging)} h a year: ${num(a.economics.dispatch.cycles)} full cycles.`
+        : undefined,
+    related: ['stateOfCharge', 'timeOfUse'],
+  },
+  {
+    id: 'stateOfCharge',
+    name: 'State of charge',
+    phase: 2,
+    short: 'How full the store is, from 0% to 100%.',
+    plain:
+      'For pumped storage it is how full the upper reservoir is; for a battery, how much charge it holds. Dispatch keeps it between empty and full.',
+    related: ['dispatch'],
+  },
+  {
+    id: 'mineLoad',
+    name: 'Behind the meter',
+    phase: 2,
+    short: 'Storage that serves the mine’s own load instead of selling to the grid.',
+    plain:
+      'Energy the plant delivers replaces electricity the mine would otherwise buy, so it is worth the full tariff. It cannot usefully deliver more than the mine is using at that moment; any surplus is exported, usually at a much lower price, or held back.',
+    live: (a) =>
+      a.economics && a.economics.dispatch.loadLimitedHours > 0
+        ? `The mine’s load held your plant back for ${num(a.economics.dispatch.loadLimitedHours)} hours a year.`
+        : undefined,
+    related: ['dispatch'],
+  },
+  {
+    id: 'wacc',
+    name: 'Cost of capital (WACC)',
+    phase: 2,
+    short: 'The return investors and lenders expect: the discount rate.',
+    plain:
+      'The weighted average cost of capital blends the interest on debt and the return shareholders expect. A project must earn more than this to create value, so future cash is discounted at this rate.',
+    equation: 'WACC = E/V · r_e + D/V · r_d · (1 − t)',
+    related: ['npv', 'irr'],
   },
   {
     id: 'npv',
     name: 'Net present value (NPV)',
     phase: 2,
-    short: 'All future cash flows, discounted to today.',
+    short: 'All future cash flows, discounted to today, minus the build cost.',
     plain:
-      'Money later is worth less than money now. NPV adds up every year’s cash flow, discounted at the cost of capital, minus the build cost.',
+      'Money later is worth less than money now. NPV adds every year’s free cash flow, each discounted at the cost of capital. Positive means the plant earns more than its capital costs; negative means it does not.',
+    equation: 'NPV = Σ FCF_t / (1 + WACC)^t',
+    symbols: [
+      { sym: 'FCF_t', meaning: 'free cash flow in year t', unit: 'currency' },
+      { sym: 'WACC', meaning: 'cost of capital', unit: '%/yr' },
+    ],
+    live: (a, m) => (a.economics ? `Your design’s NPV is ${money(a.economics.dcf.npv, m)}.` : undefined),
+    related: ['wacc', 'irr', 'fcff'],
   },
   {
-    id: 'stateOfCharge',
-    name: 'State of charge',
-    phase: 3,
-    short: 'How full the store is, from 0% to 100%.',
+    id: 'presentValue',
+    name: 'Present value (worth today)',
+    phase: 2,
+    short: 'What money in a future year is worth in today’s money.',
     plain:
-      'For pumped storage it is how full the upper reservoir is; for a battery, how much charge it holds.',
+      'A rand next year is worth less than a rand today, because today’s rand could be earning a return in the meantime. So money expected in the future is shrunk ("discounted") by the return investors expect, once for every year you wait. Adding up every year’s cash in today’s money gives the value created (NPV).',
+    analogy:
+      'Like ore that will only be hoisted in ten years: you would pay less for it today than for ore on the stockpile now.',
+    equation: 'worth today = cash in year t ÷ (1 + r)^t',
+    symbols: [
+      { sym: 'r', meaning: 'return investors expect (WACC)', unit: '%/yr' },
+      { sym: 't', meaning: 'years from now', unit: 'years' },
+    ],
+    live: (a) => {
+      const f = a.economics?.dcf.rows[10]?.discountFactor;
+      if (f === undefined) return undefined;
+      const r = Math.pow(f, -1 / 10) - 1;
+      return `At your ${pct(r)} rate, money arriving in year 10 is worth ${num(f * 100, 0)}% of its face value today.`;
+    },
+    related: ['npv', 'wacc'],
+  },
+  {
+    id: 'depreciation',
+    name: 'Depreciation (tax write-off)',
+    phase: 2,
+    short: 'Spreading the build cost over several years to reduce tax.',
+    plain:
+      'The taxman does not let you deduct the whole build cost in the year you spend it. Instead it is written off in equal parts over a number of years, and each part reduces taxable profit. It is not cash leaving the business: it only changes how much tax is paid, and when.',
+    related: ['fcff', 'capex'],
+  },
+  {
+    id: 'irr',
+    name: 'Internal rate of return (IRR)',
+    phase: 2,
+    short: 'The yearly return the project earns on its capital.',
+    plain:
+      'The discount rate at which NPV is exactly zero. Compare it with the WACC: above it, the project creates value; below it, it destroys value.',
+    equation: 'Σ FCF_t / (1 + IRR)^t = 0',
+    live: (a) =>
+      a.economics?.dcf.irr !== undefined ? `Your design returns ${pct(a.economics.dcf.irr)}.` : undefined,
+    related: ['npv', 'wacc'],
+  },
+  {
+    id: 'payback',
+    name: 'Payback period',
+    phase: 2,
+    short: 'Years until the cash earned repays the build cost.',
+    plain:
+      'The year the running total of cash flows turns positive. Simple payback ignores the time value of money; discounted payback uses discounted cash flows and is always longer.',
+    live: (a) =>
+      a.economics?.dcf.payback !== undefined
+        ? `Your design pays back in ${num(a.economics.dcf.payback, 1)} years.`
+        : undefined,
+    related: ['npv'],
+  },
+  {
+    id: 'lcos',
+    name: 'Levelised cost of storage (LCOS)',
+    phase: 2,
+    short: 'The all-in cost of each MWh the plant delivers.',
+    plain:
+      'Every cost over the life (build, replacements, O&M and the electricity bought to pump) discounted to today, divided by the discounted MWh delivered. If you can sell stored energy for more than this, the plant pays. It is the fairest way to compare pumped storage with batteries.',
+    equation: 'LCOS = Σ (CAPEX + O&M + charging)_t/(1+r)^t ÷ Σ E_out,t/(1+r)^t',
+    live: (a, m) =>
+      a.economics?.dcf.lcos !== undefined
+        ? `Your plant’s LCOS is ${money(a.economics.dcf.lcos, m)}/MWh.`
+        : undefined,
+    related: ['npv', 'capex', 'omCost'],
+  },
+  {
+    id: 'fcff',
+    name: 'Free cash flow (FCFF)',
+    phase: 2,
+    short: 'Cash left each year after running costs, tax and capital spend.',
+    plain:
+      'Free cash flow to the firm: earnings before interest, tax, depreciation and amortisation (EBITDA), less tax, less capital spent that year (the build in year 0, replacements later). It is what the discounting in NPV works on.',
+    equation: 'FCFF = EBITDA − tax − CAPEX',
+    related: ['npv', 'ebitda'],
+  },
+  {
+    id: 'ebitda',
+    name: 'EBITDA',
+    phase: 2,
+    short: 'Operating profit: revenue less charging and O&M costs.',
+    plain:
+      'Earnings before interest, tax, depreciation and amortisation. For storage: the value of energy delivered, plus any ancillary income, less the cost of energy bought to pump and the O&M.',
+    related: ['fcff'],
+  },
+  {
+    id: 'degradation',
+    name: 'Availability and degradation',
+    phase: 2,
+    short: 'Time lost to maintenance, and output slowly lost to wear.',
+    plain:
+      'Availability is the share of the year the plant can run; planned and forced outages take the rest. Degradation is the slow yearly loss of output. Pumped storage degrades very little (runner wear, silting), unlike batteries.',
+    related: ['dispatch'],
+  },
+  {
+    id: 'sensitivity',
+    name: 'Sensitivity analysis',
+    phase: 2,
+    short: 'How much the answer moves when an input moves.',
+    plain:
+      'The table changes two uncertain inputs together (cost of capital and arbitrage spread). The tornado changes one driver at a time, up and down, and ranks them by how far NPV swings. The longest bars are where to spend effort firming up the numbers.',
+    related: ['npv', 'arbitrageSpread', 'wacc'],
   },
   {
     id: 'waterHammer',
