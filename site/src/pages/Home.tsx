@@ -54,7 +54,13 @@ function HeroArt() {
         {/* Upper dam */}
         <path d="M30 120 L54 120 L76 150 L176 150 L198 120 L222 120 L222 160 L30 160 Z" fill="var(--earth)" />
         <path d="M54 120 L76 150 L176 150 L198 120 Z" fill="var(--void)" />
-        <path className="hero-upper" d="M58 125 L194 125 L176 150 L76 150 Z" fill="url(#h-water)" />
+        {/* The basin clips the water, so its surface drops and rises inside the walls. */}
+        <clipPath id="h-upper">
+          <path d="M58 125 L194 125 L176 150 L76 150 Z" />
+        </clipPath>
+        <g clipPath="url(#h-upper)">
+          <rect className="hero-upper" x="54" y="125" width="148" height="25" fill="url(#h-water)" />
+        </g>
         {/* Shaft */}
         <rect x="272" y="120" width="56" height="300" fill="var(--shaft)" />
         <g stroke="var(--headframe)" strokeWidth="4" fill="none" strokeLinejoin="round">
@@ -106,28 +112,23 @@ function HeroArt() {
         </g>
         <path d="M396 392 H430" stroke="var(--pipe-casing)" strokeWidth="14" />
         <path d="M396 392 H430" stroke="var(--pipe)" strokeWidth="9" />
-        {/* Lower chamber */}
+        {/* Lower chamber: the clip stays put and the water grows up from the floor. */}
+        <rect x="424" y="356" width="120" height="74" rx="22" fill="var(--void)" />
+        <clipPath id="h-lower">
+          <rect x="424" y="356" width="120" height="74" rx="22" />
+        </clipPath>
+        <g clipPath="url(#h-lower)">
+          <rect className="hero-lower" x="424" y="356" width="120" height="74" fill="url(#h-water)" />
+        </g>
         <rect
           x="424"
           y="356"
           width="120"
           height="74"
           rx="22"
-          fill="var(--void)"
+          fill="none"
           stroke="var(--liner)"
           strokeWidth="2.5"
-        />
-        <clipPath id="h-lower">
-          <rect x="424" y="356" width="120" height="74" rx="22" />
-        </clipPath>
-        <rect
-          className="hero-lower"
-          x="424"
-          y="400"
-          width="120"
-          height="40"
-          fill="url(#h-water)"
-          clipPath="url(#h-lower)"
         />
         {/* Power line */}
         <path
@@ -159,19 +160,22 @@ const TOOLS = [
   {
     title: 'Pumped storage in a mine shaft',
     status: 'Live · Phase 1',
-    live: true,
+    href: '#/pump-storage',
+    cta: 'Open the builder',
     body: 'Place reservoirs, pipes and pump-turbines in a cross-section of the mine. See power, energy, losses and capital cost update as you build.',
     icon: <Drop size={20} />,
   },
   {
     title: 'Cash flow & business case',
-    status: 'Phase 2',
-    body: 'A discounted cash flow model built from your layout: NPV, IRR, levelised cost of storage and sensitivity to tariffs and WACC.',
+    status: 'Live · Phase 2',
+    href: '#/pump-storage/dashboard',
+    cta: 'Open the dashboard',
+    body: 'Run your layout against a time-of-use tariff for a year, then see whether it pays: value created, yearly return, payback and cost per MWh, with a guide to every term.',
     icon: <Spark size={20} />,
   },
   {
     title: 'Solar, battery and hybrid storage',
-    status: 'Phase 3',
+    status: 'Next · Phase 3',
     body: 'Model solar + battery, solar + pumped storage, and all three together, and find where each technology earns its keep.',
     icon: <Bolt size={20} />,
   },
@@ -197,7 +201,7 @@ export function Home() {
           </h1>
           <p className="lede">
             Build a pumped storage system in a cross-section of your mine. Watch water fall through the
-            turbine, and weigh the engineering against the cost, live, with every number explained.
+            turbine, then see whether it pays for itself, live, with every number explained.
           </p>
           <div className="hero__cta">
             <a
@@ -253,8 +257,8 @@ export function Home() {
             <span className="steps3__n mono">03</span>
             <h3>Weigh up</h3>
             <p>
-              Follow every kWh through the cycle, trace what drives each result, and see each component’s cost
-              card add up to the capital cost.
+              Open the dashboard to see a year of buying cheap and selling at the peak, the cash over the
+              plant’s life, and which assumptions change the answer most.
             </p>
           </div>
         </div>
@@ -264,14 +268,14 @@ export function Home() {
         <h2>The roadmap</h2>
         <div className="tool-cards">
           {TOOLS.map((t) => (
-            <article key={t.title} className={`tool-card${t.live ? ' is-live' : ''}`}>
+            <article key={t.title} className={`tool-card${t.href ? ' is-live' : ''}`}>
               <div className="tool-card__icon">{t.icon}</div>
-              <span className={`badge${t.live ? ' badge--live' : ''}`}>{t.status}</span>
+              <span className={`badge${t.href ? ' badge--live' : ''}`}>{t.status}</span>
               <h3>{t.title}</h3>
               <p>{t.body}</p>
-              {t.live && (
-                <a className="link" href="#/pump-storage">
-                  Open the builder →
+              {t.href && (
+                <a className="link" href={t.href}>
+                  {t.cta} →
                 </a>
               )}
             </article>

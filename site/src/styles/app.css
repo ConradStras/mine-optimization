@@ -537,12 +537,20 @@ button {
 .hero-runner {
   animation: spin 0.8s linear infinite;
 }
+/* One 12 s cycle: generate (upper drains, lower fills), pause, pump back, pause. Both levels
+   grow from their floor, so the water rises and falls in place instead of sliding. */
+.hero-upper,
+.hero-lower {
+  transform-box: view-box;
+  animation: 12s ease-in-out infinite;
+}
 .hero-upper {
-  transform-origin: 126px 150px;
-  animation: drain 8s ease-in-out infinite;
+  transform-origin: 0 150px;
+  animation-name: hero-upper;
 }
 .hero-lower {
-  animation: rise 8s ease-in-out infinite;
+  transform-origin: 0 430px;
+  animation-name: hero-lower;
 }
 .hero-dim {
   stroke: var(--accent);
@@ -553,22 +561,28 @@ button {
   stroke: none;
   font: 600 13px var(--font);
 }
-@keyframes drain {
+@keyframes hero-upper {
   0%,
+  6%,
+  94%,
   100% {
     transform: scaleY(1);
   }
-  50% {
-    transform: scaleY(0.25);
+  44%,
+  56% {
+    transform: scaleY(0.12);
   }
 }
-@keyframes rise {
+@keyframes hero-lower {
   0%,
+  6%,
+  94%,
   100% {
-    transform: translateY(20px);
+    transform: scaleY(0.18);
   }
-  50% {
-    transform: translateY(-14px);
+  44%,
+  56% {
+    transform: scaleY(0.8);
   }
 }
 .home__band {
